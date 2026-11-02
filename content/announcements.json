@@ -1,6 +1,15 @@
 {
-  "version": 9,
+  "version": 10,
   "announcements": [
+    {
+      "id": "v1-1-7-voices",
+      "dateString": "2026-11-02",
+      "emoji": "💊",
+      "title": "いただいた声から、3つ直しました",
+      "body": "お薬を記録するとき、薬をいくつでもえらべるようになりました。えらんだぶんは1件にまとまります。通院の記録でも、処方された薬を何種類でも登録できます。間違えて増やしてしまった予防接種の枠も、消せるようにしました。",
+      "link": "https://wandary.jp/updates/#v1-1-7",
+      "minAppVersion": "1.1.7"
+    },
     {
       "id": "v1-1-6-coarse-location",
       "dateString": "2026-10-20",
