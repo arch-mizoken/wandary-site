@@ -8,6 +8,8 @@
   python3 tools/check_notices.py --as 1.1.0            その版の人に何が出るか
   python3 tools/check_notices.py --as 1.1.0 --on 2026-10-15   その日に何が出るか
   python3 tools/check_notices.py --allow-stop          起動を止める配信を通す
+  python3 tools/check_notices.py --offline             配信中のものを見に行かない
+  python3 tools/check_notices.py --selftest            見張り自身を確かめる
 
 この JSON は3つのものを運ぶ:
 
@@ -26,6 +28,9 @@
   - 1リリースにつき1件まで。ベルの点の値打ちを下げない
   - 帯 (notice) には publishUntil を必ず書く。消し忘れると常設の飾りになる
   - appStatus.minimumSupported は **起動を止める**。--allow-stop なしでは通らない
+  - **出す日が来たものは、出ていること。**2026-11 に、1.1.7 と 1.1.8 の
+    おしらせが3週間ぶん出ていなかった。手元では緑のまま、誰にも届いていない。
+    わざと止めるなら、その件に hold: "理由" を書く
 """
 import argparse, json, re, sys, datetime, pathlib
 
@@ -33,7 +38,8 @@ SRC = pathlib.Path(__file__).resolve().parent.parent / "content" / "announcement
 LIMITS = {"title": 40, "body": 160}
 DATE_KEYS = ("dateString", "publishFrom", "publishUntil")
 VERSION_KEYS = ("minAppVersion", "maxAppVersion")
-KNOWN = {"id", "emoji", "title", "body", "link"} | set(DATE_KEYS) | set(VERSION_KEYS)
+KNOWN = {"id", "emoji", "title", "body", "link", "hold"} | set(DATE_KEYS) | set(VERSION_KEYS)
+LIVE_URL = "https://wandary.jp/content/announcements.json"
 KNOWN_TOP = {"version", "announcements", "notice", "appStatus"}
 KNOWN_STATUS = {"recommended", "minimumSupported", "reason", "storeURL"}
 VERSION_RE = r"\d+(\.\d+){1,2}"
@@ -233,19 +239,147 @@ def check(items, data, today, allow_stop=False):
     return errors, warnings
 
 
+def due(a, iso):
+    """その件の「出す日」が、もう来ているか"""
+    start = a.get("publishFrom") or a.get("dateString") or ""
+    end = a.get("publishUntil")
+    if end and end < iso:          # 期間が終わったものは、もう出さなくてよい
+        return False
+    return bool(start) and start <= iso
+
+
+def check_published(items, local_version, live, iso):
+    """**出す日が来たものが、本当に配信されているか。**
+
+    2026-11 に、1.1.7 と 1.1.8 のおしらせが3週間ぶん出ていなかった。
+    手元の検査は全部緑だった。**手元を見ているだけでは、出し忘れは見えない。**
+
+    live は配信中の JSON (辞書)。見に行けなかったときは None。
+    """
+    errors, warnings = [], []
+
+    if live is None:
+        warnings.append(
+            "配信中のものを見に行けませんでした。**出し忘れの見張りは働いていません。**"
+            "ネットにつないで、もう一度流してください"
+        )
+        return errors, warnings
+
+    live_ids = {a.get("id") for a in live.get("announcements") or []}
+    live_version = live.get("version")
+
+    if isinstance(live_version, int) and live_version > local_version:
+        errors.append(
+            f"配信中が version {live_version}、手元が {local_version} です。"
+            "**手元が古い。**先に git pull してください"
+        )
+        return errors, warnings
+
+    missing, held = [], []
+    for a in items:
+        if a.get("id") in live_ids or not due(a, iso):
+            continue
+        (held if a.get("hold") else missing).append(a)
+
+    for a in held:
+        warnings.append(
+            f"{a['id']}: 出す日 ({a.get('publishFrom') or a['dateString']}) は過ぎていますが、"
+            f"**わざと止めています** — {a['hold']}。出すときは hold を消します"
+        )
+
+    if missing:
+        names = "\n    ".join(
+            f"{a['id']} ({a.get('publishFrom') or a['dateString']}) {a.get('title','')}"
+            for a in missing
+        )
+        errors.append(
+            "**出す日が来ているのに、配信されていません:**\n    " + names +
+            "\n  手元では緑でも、誰にも届いていません。"
+            "git push してください。わざと止めるなら hold に理由を書きます"
+        )
+    elif isinstance(live_version, int) and live_version < local_version:
+        warnings.append(
+            f"手元が version {local_version}、配信中が {live_version} です。"
+            "出す日が来ていないものだけの差なら、このままで構いません"
+        )
+    return errors, warnings
+
+
+def fetch_live(timeout=8):
+    """配信中の announcements.json。見に行けなければ None"""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(LIVE_URL, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def selftest():
+    """**見張り自身が、ちゃんと赤くなるか。**
+
+    出し忘れを見張るものが黙っていたら、見張っていないのと同じ
+    """
+    iso = "2026-12-01"
+    def one(**kw):
+        a = {"id": "x", "dateString": "2026-11-11", "title": "て"}
+        a.update(kw); return a
+
+    cases = [
+        ("出す日が来たのに配信されていない → 赤",
+         [one()], 13, {"version": 9, "announcements": []}, True, False),
+        ("配信されている → 緑",
+         [one()], 13, {"version": 13, "announcements": [{"id": "x"}]}, False, False),
+        ("まだ出す日が来ていない → 緑（注意だけ）",
+         [one(dateString="2026-12-25")], 13, {"version": 9, "announcements": []}, False, True),
+        ("わざと止めている → 赤くしない（注意）",
+         [one(hold="審査の承認待ち")], 13, {"version": 9, "announcements": []}, False, True),
+        ("期間が終わっている → 出さなくてよい",
+         [one(publishUntil="2026-11-20")], 13, {"version": 9, "announcements": []}, False, False),
+        ("手元が古い → 赤",
+         [one()], 9, {"version": 13, "announcements": [{"id": "x"}]}, True, False),
+        ("見に行けなかった → 赤くしない（注意）",
+         [one()], 13, None, False, True),
+    ]
+    ok = True
+    for name, items, ver, live, want_err, want_warn in cases:
+        e, w = check_published(items, ver, live, iso)
+        got = (bool(e), bool(w))
+        hit = got[0] == want_err and (not want_warn or got[1])
+        print(("  OK   " if hit else "  ちがう ") + name
+              + ("" if hit else f"  → エラー{len(e)}件 / 注意{len(w)}件"))
+        ok = ok and hit
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--as", dest="version", help="この版の人として見る (例: 1.1.0)")
     ap.add_argument("--on", dest="date", help="この日として見る (例: 2026-10-15)")
     ap.add_argument("--allow-stop", action="store_true",
                     help="起動を止める配信 (appStatus.minimumSupported) を通す")
+    ap.add_argument("--offline", action="store_true",
+                    help="配信中のものを見に行かない (出し忘れの見張りは働きません)")
+    ap.add_argument("--selftest", action="store_true",
+                    help="見張り自身が赤くなるか確かめる")
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     today = datetime.date.fromisoformat(args.date) if args.date else datetime.date.today()
     data = json.loads(SRC.read_text(encoding="utf-8"))
     items = data.get("announcements") or []
 
     errors, warnings = check(items, data, today, allow_stop=args.allow_stop)
+
+    # **手元を見ているだけでは、出し忘れは見えない。**配信中のものと突き合わせる。
+    # --as / --on は「もし」を見るための道具なので、そのときは突き合わせない
+    if not args.offline and not args.version and not args.date:
+        e, w = check_published(items, data.get("version"), fetch_live(), today.isoformat())
+        errors += e
+        warnings += w
+
     for w in warnings:
         print(f"注意: {w}")
     for e in errors:
