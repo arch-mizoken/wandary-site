@@ -12,7 +12,7 @@
   </url>
   <url>
     <loc>https://wandary.jp/knowledge/</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.9</priority>
   </url>
   <url>
@@ -138,6 +138,11 @@
   <url>
     <loc>https://wandary.jp/knowledge/crate-adult.html</loc>
     <lastmod>2026-12-02</lastmod>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://wandary.jp/knowledge/digging-chewing.html</loc>
+    <lastmod>2026-12-08</lastmod>
     <priority>0.5</priority>
   </url>
   <url>
@@ -312,22 +317,22 @@
   </url>
   <url>
     <loc>https://wandary.jp/knowledge/multi-dog-illness.html</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://wandary.jp/knowledge/multi-dog-intro.html</loc>
-    <lastmod>2026-12-01</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://wandary.jp/knowledge/multi-dog-records.html</loc>
-    <lastmod>2026-12-01</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://wandary.jp/knowledge/multi-dog.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <priority>0.5</priority>
   </url>
   <url>
@@ -673,6 +678,11 @@
   <url>
     <loc>https://wandary.jp/knowledge/winter-walk.html</loc>
     <lastmod>2026-11-16</lastmod>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://wandary.jp/knowledge/year-end-clinic.html</loc>
+    <lastmod>2026-12-08</lastmod>
     <priority>0.5</priority>
   </url>
   <url>
