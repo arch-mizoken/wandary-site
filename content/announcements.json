@@ -1,6 +1,16 @@
 {
-  "version": 13,
+  "version": 14,
   "announcements": [
+    {
+      "id": "v1-1-9-magazine",
+      "dateString": "2026-12-14",
+      "emoji": "📖",
+      "title": "月刊誌が、はじめての月から読めます",
+      "body": "これまでは登録した月のうちは開けませんでしたが、今月号をその日から読めます。記録したぶんが少しずつページに入っていきます。ひと月をふりかえる連載だけは、月が締まってから届きます。",
+      "link": "https://wandary.jp/updates/#v1-1-9",
+      "minAppVersion": "1.1.9",
+      "hold": "審査の承認待ち。通ったら hold を消して push する"
+    },
     {
       "id": "keep-app-1-1-7",
       "dateString": "2026-12-01",
